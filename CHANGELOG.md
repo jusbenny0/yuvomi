@@ -28,6 +28,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   device; "By day" and "By responsible" are one at a time.
 
 ### Fixed
+- **An invalid date on a contact no longer interrupts birthday import** (#3596). Contacts with
+  impossible dates from CardDAV are listed with contacts without a birthday. An import skips those
+  contacts and saves the valid birthdays in the same selection.
 - **An unreadable answer no longer overwrites the household's time zone or counts as saved** (#3591).
   When a proxy answered with its login page, taking over the time zone of the browser could replace
   the zone another admin had chosen, and Settings and the overview said "saved" although nothing had

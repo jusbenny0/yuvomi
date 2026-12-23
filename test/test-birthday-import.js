@@ -174,6 +174,14 @@ test('GET /import/candidates: liefert getrennte Listen', async () => {
   assert.ok(r.body.data.withoutBirthday.some((c) => c.id === withoutId));
 });
 
+test('GET /import/candidates: treats an impossible date as missing', async () => {
+  const invalid = addContact('Invalid birthday candidate', '1980-02-31');
+  const r = await call('GET', '/import/candidates');
+  assert.equal(r.status, 200);
+  assert.ok(!r.body.data.withBirthday.some((c) => c.id === invalid));
+  assert.ok(r.body.data.withoutBirthday.some((c) => c.id === invalid));
+});
+
 test('POST /import: importiert ausgewählte Kontakte', async () => {
   const cid = addContact('Jonas Route', '1999-09-09');
 
@@ -181,6 +189,22 @@ test('POST /import: importiert ausgewählte Kontakte', async () => {
   assert.equal(r.status, 201);
   assert.equal(r.body.data.imported, 1);
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM birthdays WHERE contact_id = ?').get(cid).n, 1);
+});
+
+test('POST /import: skips impossible dates and saves the valid contacts in the batch', async () => {
+  const valid = addContact('Valid birthday in mixed batch', '1999-09-10');
+  const invalid = [
+    addContact('Invalid month in mixed batch', '1980-13-01'),
+    addContact('Invalid day in mixed batch', '1980-02-31'),
+    addContact('Zero month and day in mixed batch', '1990-00-00'),
+  ];
+
+  const r = await call('POST', '/import', { contact_ids: [valid, ...invalid] });
+  assert.equal(r.status, 201);
+  assert.deepEqual(r.body.data, { imported: 1, skipped: 3 });
+  const findBirthday = db.prepare('SELECT birth_date FROM birthdays WHERE contact_id = ?');
+  assert.equal(findBirthday.get(valid)?.birth_date, '1999-09-10');
+  for (const id of invalid) assert.equal(findBirthday.get(id), undefined);
 });
 
 test('POST /import: 400 bei fehlendem/leerem contact_ids', async () => {
