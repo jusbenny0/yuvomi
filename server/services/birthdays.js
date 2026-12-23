@@ -726,14 +726,15 @@ function listBirthdayImportCandidates(database) {
   const withBirthday = [];
   const withoutBirthday = [];
   for (const r of rows) {
-    if (r.birthday && String(r.birthday).trim()) {
+    const date = birthdayFromContact(r);
+    if (date) {
       withBirthday.push({
         id: r.id,
         name: r.name,
-        birthday: r.birthday,
+        birthday: date.birthDate,
         // Der Kontakt kennt nur Tag und Monat (#2095): die Liste zeigt das Jahr
         // nicht, der Import uebernimmt die Marke.
-        birthday_year_unknown: r.birthday_year_unknown === 1,
+        birthday_year_unknown: date.yearUnknown === 1,
         already_imported: r.already_imported === 1,
         // Gibt es den Menschen schon als Geburtstag (gleicher Name oder Tag),
         // fragt die Zeile "Mit X verknuepfen?" statt still eine zweite
@@ -787,13 +788,9 @@ function importBirthdaysFromContacts(database, contactIds, userId, from = new Da
     if (!Number.isInteger(id)) { skipped++; continue; }
 
     const contact = getContact.get(id);
-    if (!contact || !contact.birthday || !String(contact.birthday).trim()) { skipped++; continue; }
-    if (alreadyLinked.get(id)) { skipped++; continue; }
+    const date = birthdayFromContact(contact);
+    if (!date || alreadyLinked.get(id)) { skipped++; continue; }
 
-    // "Jahr unbekannt" geht mit (#2095). A value that is no full date is copied
-    // as it stands, as before; the follow leaves such a contact alone.
-    const date = birthdayFromContact(contact)
-      ?? { birthDate: contact.birthday, yearUnknown: contact.birthday_year_unknown === 1 ? 1 : 0 };
     const newId = insert.run(contact.name, date.birthDate, date.yearUnknown, userId, id).lastInsertRowid;
     syncBirthdayArtifacts(database, load.get(newId), from);
     imported++;
